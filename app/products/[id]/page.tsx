@@ -1,5 +1,7 @@
 import { ProductDetail } from '@/components/ProductDetail';
+import { connectDB } from '@/lib/mongodb';
 import { Product } from '@/types';
+import { ObjectId } from 'mongodb';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 
@@ -11,13 +13,24 @@ interface ProductPageProps {
 
 async function fetchProduct(id: string): Promise<Product | null> {
   try {
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-    const response = await fetch(`${baseUrl}/api/products/${id}`, {
-      next: { revalidate: 0 },
+    const db = await connectDB();
+
+    if (!ObjectId.isValid(id)) {
+      return null;
+    }
+
+    const product = await db.collection('products').findOne({
+      _id: new ObjectId(id),
     });
-    if (!response.ok) return null;
-    const data = await response.json();
-    return data.product || null;
+
+    if (!product) {
+      return null;
+    }
+
+    return {
+      ...product,
+      _id: product._id.toString(),
+    } as Product;
   } catch (error) {
     console.error('Error fetching product:', error);
     return null;
